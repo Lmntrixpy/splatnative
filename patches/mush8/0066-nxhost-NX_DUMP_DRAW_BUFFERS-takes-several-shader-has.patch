@@ -1,0 +1,37 @@
+From fb35ce5cff27176888b096b66dfb3675171c33f6 Mon Sep 17 00:00:00 2001
+From: schoeremy <jeremyfroeb2007@gmail.com>
+Date: Fri, 27 Nov 2026 21:40:08 +0100
+Subject: [PATCH 66/66] nxhost: NX_DUMP_DRAW_BUFFERS takes several shader
+ hashes or *, records the VS hash
+
+---
+ crates/nxhost/src/nvn/draw/exec.rs | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/crates/nxhost/src/nvn/draw/exec.rs b/crates/nxhost/src/nvn/draw/exec.rs
+index 562c23c..6e8835b 100644
+--- a/crates/nxhost/src/nvn/draw/exec.rs
++++ b/crates/nxhost/src/nvn/draw/exec.rs
+@@ -122,9 +122,9 @@ impl Replay<'_> {
+                 .collect();
+             let offsets: Vec<String> = (0..16).filter(|&i| st.attribs[i] & 0x40 != 0).map(|i| format!("{i}@{}:{}", st.attribs[i] & 0x1F, (st.attribs[i] >> 7) & 0x3FFF)).collect();
+             eprintln!("[frame]   streams {streams:?} offsets {offsets:?} index {:?} first {} base_vertex {}", d.index.map(|(t, a)| (t, format!("{a:#x}"))), d.first, d.base_vertex);
+-            // NX_DUMP_DRAW_BUFFERS=vs-hash writes that draw's vertex streams, index buffer and
++            // NX_DUMP_DRAW_BUFFERS=vs-hash[,vs-hash...] (or *) writes that draw's vertex streams, index buffer and
+             // stage-0 uniform buffers to work/frame/buffers/ for offline analysis.
+-            if std::env::var("NX_DUMP_DRAW_BUFFERS").is_ok_and(|v| u64::from_str_radix(&v, 16) == Ok(vs.hash)) {
++            if std::env::var("NX_DUMP_DRAW_BUFFERS").is_ok_and(|v| v == "*" || v.split(',').any(|h| u64::from_str_radix(h.trim(), 16) == Ok(vs.hash))) {
+                 static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+                 let n = N.fetch_add(1, Relaxed);
+                 let dir = format!("work/frame/buffers/{n:03}");
+@@ -146,6 +146,7 @@ impl Replay<'_> {
+                 }
+                 let attrs: Vec<String> = (0..16).filter(|&i| st.attribs[i] & 0x40 != 0).map(|i| format!("{i} {} {} {}", st.attribs[i] & 0x1F, (st.attribs[i] >> 7) & 0x3FFF, (st.attribs[i] >> 21) & 0x3FF)).collect();
+                 let _ = std::fs::write(format!("{dir}/attribs.txt"), attrs.join("\n"));
++                let _ = std::fs::write(format!("{dir}/vs.txt"), format!("{:016x}", vs.hash));
+                 eprintln!("[frame]   buffers dumped to {dir}");
+             }
+             let a0 = st.attribs[0];
+-- 
+2.56.1
+
