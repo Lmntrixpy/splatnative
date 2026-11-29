@@ -1,7 +1,7 @@
 From 0c5701b0d03243b0e2477f65714e68c10cf21f8e Mon Sep 17 00:00:00 2001
 From: schoeremy <jeremyfroeb2007@gmail.com>
 Date: Sun, 29 Nov 2026 19:32:26 +0100
-Subject: [PATCH 70/70] nxhost: nvnDeviceGetTimestampInNanoseconds converts the
+Subject: [PATCH 70/71] nxhost: nvnDeviceGetTimestampInNanoseconds converts the
  given counter report
 
 It returned the current time and ignored its argument, so the GPU time Splatoon 3

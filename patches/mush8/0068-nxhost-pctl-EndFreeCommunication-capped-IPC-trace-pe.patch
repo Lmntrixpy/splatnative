@@ -1,7 +1,7 @@
 From 04a5c823a250abc8e8fe17c040afaa932e3adf40 Mon Sep 17 00:00:00 2001
 From: schoeremy <jeremyfroeb2007@gmail.com>
 Date: Sun, 29 Nov 2026 18:11:53 +0100
-Subject: [PATCH 68/70] nxhost: pctl EndFreeCommunication, capped IPC trace per
+Subject: [PATCH 68/71] nxhost: pctl EndFreeCommunication, capped IPC trace per
  command, calmer play-time note
 
 ---

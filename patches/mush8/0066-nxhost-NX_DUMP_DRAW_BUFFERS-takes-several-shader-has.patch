@@ -1,7 +1,7 @@
 From fb35ce5cff27176888b096b66dfb3675171c33f6 Mon Sep 17 00:00:00 2001
 From: schoeremy <jeremyfroeb2007@gmail.com>
 Date: Fri, 27 Nov 2026 21:40:08 +0100
-Subject: [PATCH 66/70] nxhost: NX_DUMP_DRAW_BUFFERS takes several shader
+Subject: [PATCH 66/71] nxhost: NX_DUMP_DRAW_BUFFERS takes several shader
  hashes or *, records the VS hash
 
 ---

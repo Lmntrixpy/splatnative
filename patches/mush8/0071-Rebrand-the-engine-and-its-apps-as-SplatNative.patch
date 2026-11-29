@@ -1,0 +1,1043 @@
+From 99bb288b0e8872fce245d01f72a33d8c6ebc5810 Mon Sep 17 00:00:00 2001
+From: schoeremy <jeremyfroeb2007@gmail.com>
+Date: Sun, 29 Nov 2026 20:47:19 +0100
+Subject: [PATCH 71/71] Rebrand the engine and its apps as SplatNative
+
+Window title, messages, web pad, Bonjour service types, LDN/nifm network names,
+temp paths, app bundles and scripts now say SplatNative. Author headers, the license,
+the README and comments about upstream behaviour keep the Mush8 name.
+---
+ .gitignore                                    |  2 +-
+ build.sh                                      | 42 +++++++++----------
+ crates/nxhost/build.rs                        |  6 +--
+ crates/nxhost/src/dnssd.rs                    |  2 +-
+ crates/nxhost/src/game.rs                     |  2 +-
+ crates/nxhost/src/gfx/ios.rs                  |  8 ++--
+ crates/nxhost/src/gfx/transcode.rs            |  2 +-
+ crates/nxhost/src/main.rs                     | 10 ++---
+ crates/nxhost/src/mods.rs                     |  2 +-
+ crates/nxhost/src/nvn/draw/pso4.rs            |  8 ++--
+ crates/nxhost/src/remote.rs                   |  6 +--
+ crates/nxhost/src/services/am.rs              |  2 +-
+ crates/nxhost/src/services/lan.rs             |  6 +--
+ crates/nxhost/src/services/lanplay.rs         |  2 +-
+ crates/nxhost/src/services/ldn.rs             |  4 +-
+ crates/nxhost/src/services/nexweb.rs          |  8 ++--
+ crates/nxhost/src/services/nifm.rs            |  4 +-
+ crates/nxhost/src/services/wireless.rs        |  4 +-
+ crates/nxhost/src/webpad.html                 | 12 +++---
+ crates/nxhost/src/webpad.rs                   |  2 +-
+ crates/nxpatch/src/main.rs                    |  6 +--
+ install-phone.sh                              | 10 ++---
+ ios/Info.plist                                |  8 ++--
+ ios/Launcher.swift                            | 20 ++++-----
+ ...ents => SplatNative-sideload.entitlements} |  0
+ ....entitlements => SplatNative.entitlements} |  0
+ ios/project.yml                               | 10 ++---
+ launcher/GameBanana.swift                     |  4 +-
+ launcher/Launcher.swift                       | 14 +++----
+ launcher/Miis.swift                           |  2 +-
+ launcher/ModInstaller.swift                   |  8 ++--
+ launcher/Nextendo.swift                       |  6 +--
+ make-app.sh                                   | 12 +++---
+ make-ios.sh                                   | 16 +++----
+ 34 files changed, 125 insertions(+), 125 deletions(-)
+ rename ios/{Mush8-sideload.entitlements => SplatNative-sideload.entitlements} (100%)
+ rename ios/{Mush8.entitlements => SplatNative.entitlements} (100%)
+
+diff --git a/.gitignore b/.gitignore
+index e08537b..780a98c 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -2,7 +2,7 @@
+ /target/
+ /work/
+ /Firmware/
+-/ios/Mush8.xcodeproj/
++/ios/SplatNative.xcodeproj/
+ *.nsp
+ *.xci
+ *.nca
+diff --git a/build.sh b/build.sh
+index df2e4fb..aeff917 100755
+--- a/build.sh
++++ b/build.sh
+@@ -5,7 +5,7 @@ set -euo pipefail
+ cd "$(dirname "${BASH_SOURCE[0]:-$0}")"
+ 
+ TOOLCHAIN=1.98.1
+-OUT="$HOME/Downloads/Mush8Output"
++OUT="$HOME/Downloads/SplatNativeOutput"
+ SAVED=build/.choices
+ 
+ bold() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+@@ -60,7 +60,7 @@ explain() {
+   elif grep -E "maximum number of apps|App ID limit" "$log" >/dev/null; then
+     hint="Free Apple IDs can only have a few sideloaded apps at once. Delete one from your device, wait a bit, then run this again."
+   elif grep -E "Failed to register bundle identifier|is not available|cannot be registered" "$log" >/dev/null; then
+-    hint="That app identifier is already taken. Run this again with your own one, like: BUNDLE_ID=com.yourname.mush8 ./build.sh"
++    hint="That app identifier is already taken. Run this again with your own one, like: BUNDLE_ID=com.yourname.splatnative ./build.sh"
+   elif grep -E "No space left on device" "$log" >/dev/null; then
+     hint="Your Mac ran out of disk space. Free up at least 20 GB, then run this again."
+   elif grep -iE "device is locked|passcode|usage assertion" "$log" >/dev/null; then
+@@ -98,8 +98,8 @@ remember() {
+   { printf 'LAST_KEYS=%q\n' "$LAST_KEYS"; printf 'LAST_BASE=%q\n' "$LAST_BASE"; printf 'LAST_UPDATE=%q\n' "$LAST_UPDATE"; } > "$SAVED"
+ }
+ 
+-[ "$(uname -s)" = Darwin ] || fail "Mush8 builds on macOS only."
+-[ "$(uname -m)" = arm64 ] || fail "Mush8 needs an Apple Silicon Mac (M1 or newer)."
++[ "$(uname -s)" = Darwin ] || fail "SplatNative builds on macOS only."
++[ "$(uname -m)" = arm64 ] || fail "SplatNative needs an Apple Silicon Mac (M1 or newer)."
+ 
+ bold "Checking Xcode"
+ if ! xcodebuild -version >/dev/null 2>&1; then
+@@ -116,7 +116,7 @@ if ! xcodebuild -license check >/dev/null 2>&1; then
+ fi
+ xcodebuild -version | head -1
+ 
+-pick "What do you want to build?" "Mush8 for this Mac" "Mush8 for iPhone / iPad"
++pick "What do you want to build?" "SplatNative for this Mac" "SplatNative for iPhone / iPad"
+ PLATFORM="$REPLY"
+ 
+ bold "Checking Homebrew"
+@@ -144,14 +144,14 @@ cargo --version
+ if [ "$PLATFORM" = 1 ]; then
+   bold "Downloading Rust dependencies"
+   cargo fetch --locked
+-  bold "Building Mush8 (a few minutes the first time)"
++  bold "Building SplatNative (a few minutes the first time)"
+   run ./make-app.sh
+   mkdir -p "$OUT"
+-  rm -rf "$OUT/Mush8.app"
+-  ditto build/Mush8.app "$OUT/Mush8.app"
+-  bold "Done: $OUT/Mush8.app"
++  rm -rf "$OUT/SplatNative.app"
++  ditto build/SplatNative.app "$OUT/SplatNative.app"
++  bold "Done: $OUT/SplatNative.app"
+   echo "Showing it in Finder: open it, then point it at your keys and game files."
+-  open -R "$OUT/Mush8.app"
++  open -R "$OUT/SplatNative.app"
+   exit 0
+ fi
+ 
+@@ -202,7 +202,7 @@ if [ "$OUTPUT" != 1 ] && [ -z "$TEAM" ]; then
+     while IFS=$'\t' read -r _ free name; do
+       NAMES+=("$name$([ "$free" = 1 ] && echo " (free)")")
+     done <<< "$TEAMS"
+-    pick "Which account should sign Mush8?" "${NAMES[@]}"
++    pick "Which account should sign SplatNative?" "${NAMES[@]}"
+     LINE="$(printf '%s\n' "$TEAMS" | sed -n "${REPLY}p")"
+   else
+     LINE="$TEAMS"
+@@ -211,14 +211,14 @@ if [ "$OUTPUT" != 1 ] && [ -z "$TEAM" ]; then
+   FREE="$(printf '%s' "$LINE" | cut -f2)"
+   echo "Signing with $(printf '%s' "$LINE" | cut -f3)$([ "$FREE" = 1 ] && echo "'s free account" || echo "'s developer account")."
+   if [ "$FREE" = 1 ]; then
+-    echo "Free accounts don't get the extended address space: Mush8 uses a smaller memory layout for them."
++    echo "Free accounts don't get the extended address space: SplatNative uses a smaller memory layout for them."
+   fi
+ fi
+ 
+ if [ "$FREE" = 1 ] || [ "$OUTPUT" = 1 ]; then
+-  BUNDLE="${BUNDLE_ID:-com.$(id -un | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]').mush8}"
++  BUNDLE="${BUNDLE_ID:-com.$(id -un | tr -cd '[:alnum:]' | tr '[:upper:]' '[:lower:]').splatnative}"
+ else
+-  BUNDLE="${BUNDLE_ID:-ch.cclerc.mush8}"
++  BUNDLE="${BUNDLE_ID:-app.splatnative}"
+ fi
+ 
+ FREE_KB="$(df -k . | awk 'NR==2 {print $4}')"
+@@ -233,22 +233,22 @@ if [ "$OUTPUT" = 2 ]; then
+   done
+ fi
+ 
+-bold "Building Mush8 for iOS (20-40 minutes the first time, mostly shaders)"
++bold "Building SplatNative for iOS (20-40 minutes the first time, mostly shaders)"
+ case "$OUTPUT" in
+   1)
+     BUNDLE_ID="$BUNDLE" run ./make-ios.sh --ipa
+     mkdir -p "$OUT"
+-    cp build/Mush8.ipa "$OUT/Mush8.ipa"
+-    bold "Done: $OUT/Mush8.ipa"
++    cp build/SplatNative.ipa "$OUT/SplatNative.ipa"
++    bold "Done: $OUT/SplatNative.ipa"
+     echo "Install it with AltStore or SideStore, then copy prod.keys, base.nsp and the update .nsp"
+-    echo "(and optionally dlc.nsp) into Files > On My iPhone > Mush8."
+-    open -R "$OUT/Mush8.ipa"
++    echo "(and optionally dlc.nsp) into Files > On My iPhone > SplatNative."
++    open -R "$OUT/SplatNative.ipa"
+     ;;
+   2)
+     TEAM="$TEAM" BUNDLE_ID="$BUNDLE" FREE="$FREE" run ./make-ios.sh --install
+-    bold "Done: Mush8 is on your device"
++    bold "Done: SplatNative is on your device"
+     echo "Copy prod.keys, base.nsp and the update .nsp (and optionally dlc.nsp) into its folder:"
+-    echo "Finder > your device > Files > Mush8."
++    echo "Finder > your device > Files > SplatNative."
+     echo "If it says \"Untrusted Developer\": Settings > General > VPN & Device Management, tap your account, Trust."
+     ;;
+   *)
+diff --git a/crates/nxhost/build.rs b/crates/nxhost/build.rs
+index 1c5d959..8483cc6 100644
+--- a/crates/nxhost/build.rs
++++ b/crates/nxhost/build.rs
+@@ -90,17 +90,17 @@ fn build_launcher() {
+     let sdk = xcrun(&["--sdk", "iphoneos", "--show-sdk-path"]);
+     let swiftc = xcrun(&["--sdk", "iphoneos", "-f", "swiftc"]);
+     let status = std::process::Command::new(&swiftc)
+-        .args(["-parse-as-library", "-emit-library", "-static", "-O", "-module-name", "Mush8Launcher"])
++        .args(["-parse-as-library", "-emit-library", "-static", "-O", "-module-name", "SplatNativeLauncher"])
+         .args(["-target", "arm64-apple-ios26.0", "-sdk", &sdk])
+         .args(sources)
+         .args(["-import-objc-header", "../../launcher/Archive.h"])
+         .arg("-o")
+-        .arg(format!("{out}/libmush8launcher.a"))
++        .arg(format!("{out}/libsplatnativelauncher.a"))
+         .status()
+         .expect("swiftc");
+     assert!(status.success(), "swiftc failed");
+     println!("cargo:rustc-link-search=native={out}");
+-    println!("cargo:rustc-link-lib=static=mush8launcher");
++    println!("cargo:rustc-link-lib=static=splatnativelauncher");
+     println!("cargo:rustc-link-lib=archive");
+     println!("cargo:rustc-link-search=native={sdk}/usr/lib/swift");
+     let toolchain = Path::new(&swiftc).parent().unwrap().parent().unwrap().join("lib/swift/iphoneos");
+diff --git a/crates/nxhost/src/dnssd.rs b/crates/nxhost/src/dnssd.rs
+index cc07e7d..5152c63 100644
+--- a/crates/nxhost/src/dnssd.rs
++++ b/crates/nxhost/src/dnssd.rs
+@@ -25,7 +25,7 @@ unsafe extern "C" {
+ }
+ 
+ pub fn denied(code: i32) -> &'static str {
+-    if code == POLICY_DENIED { ": local network access is off for Mush8 (Settings → Privacy & Security → Local Network)" } else { "" }
++    if code == POLICY_DENIED { ": local network access is off for SplatNative (Settings → Privacy & Security → Local Network)" } else { "" }
+ }
+ 
+ pub fn wait(sd: DNSServiceRef, timeout_ms: i32) -> bool {
+diff --git a/crates/nxhost/src/game.rs b/crates/nxhost/src/game.rs
+index d713515..a473f12 100644
+--- a/crates/nxhost/src/game.rs
++++ b/crates/nxhost/src/game.rs
+@@ -86,7 +86,7 @@ pub fn identify_id(id: &str, patched: &Path) -> Result<&'static str> {
+     if !prepared.starts_with(id) {
+         let built = named(&prepared).map_or("another update", |g| g.1);
+         if cfg!(target_os = "ios") {
+-            bail!("this build of Mush8 is for update {built}, but the update file is {version}: import the {built} update, or build Mush8 again with {version}");
++            bail!("this build of SplatNative is for update {built}, but the update file is {version}: import the {built} update, or build SplatNative again with {version}");
+         }
+         bail!("the game code was prepared for update {built}, but the update file is {version}: Prepare again");
+     }
+diff --git a/crates/nxhost/src/gfx/ios.rs b/crates/nxhost/src/gfx/ios.rs
+index 6b79a19..3c9ffba 100644
+--- a/crates/nxhost/src/gfx/ios.rs
++++ b/crates/nxhost/src/gfx/ios.rs
+@@ -221,7 +221,7 @@ fn text_label(mtm: MainThreadMarker, frame: CGRect, text: &str) -> Retained<UILa
+ 
+ fn connect(scene: &UIWindowScene, mtm: MainThreadMarker) {
+     if UI.with(|ui| ui.borrow().is_some()) {
+-        eprintln!("[scene] Mush8 is already open in another window: closing this one");
++        eprintln!("[scene] SplatNative is already open in another window: closing this one");
+         UIApplication::sharedApplication(mtm).requestSceneSessionDestruction_options_errorHandler(&scene.session(), None, None);
+         return;
+     }
+@@ -249,10 +249,10 @@ fn connect(scene: &UIWindowScene, mtm: MainThreadMarker) {
+     }
+ 
+     unsafe extern "C" {
+-        fn mush8_show_launcher(view_controller: *mut std::ffi::c_void, play: extern "C" fn(), controller: extern "C" fn());
++        fn splatnative_show_launcher(view_controller: *mut std::ffi::c_void, play: extern "C" fn(), controller: extern "C" fn());
+     }
+     let vc = Retained::as_ptr(&vc) as usize;
+-    dispatch2::DispatchQueue::main().exec_async(move || unsafe { mush8_show_launcher(vc as *mut _, play, controller) });
++    dispatch2::DispatchQueue::main().exec_async(move || unsafe { splatnative_show_launcher(vc as *mut _, play, controller) });
+ }
+ 
+ fn register_tv(vc: &ViewController, mtm: MainThreadMarker) -> Option<Retained<NSObject>> {
+@@ -376,7 +376,7 @@ fn start() {
+                 Ok(()) => set_status(""),
+                 Err(e) => {
+                     eprintln!("[host] {e:#}");
+-                    set_status(&format!("Mush8 could not start:\n\n{e:#}"));
++                    set_status(&format!("SplatNative could not start:\n\n{e:#}"));
+                 }
+             })
+             .unwrap();
+diff --git a/crates/nxhost/src/gfx/transcode.rs b/crates/nxhost/src/gfx/transcode.rs
+index e676dd9..a2783e5 100644
+--- a/crates/nxhost/src/gfx/transcode.rs
++++ b/crates/nxhost/src/gfx/transcode.rs
+@@ -844,7 +844,7 @@ mod tests {
+     }
+ 
+     fn with_job<R>(name: &str, f: impl FnOnce(&mut Job) -> R) -> R {
+-        let dir = std::env::temp_dir().join(format!("mush8-memo-{name}-{}", std::process::id()));
++        let dir = std::env::temp_dir().join(format!("splatnative-memo-{name}-{}", std::process::id()));
+         let memo = Memo::open(&dir, 60.0).unwrap();
+         let stats = Mutex::new(Stats::default());
+         let r = f(&mut Job { enc: Encoder::new(60.0, (6, 6)), memo: &memo, stats: &stats });
+diff --git a/crates/nxhost/src/main.rs b/crates/nxhost/src/main.rs
+index d03c07a..7663b18 100644
+--- a/crates/nxhost/src/main.rs
++++ b/crates/nxhost/src/main.rs
+@@ -61,7 +61,7 @@ struct Npdm {
+ fn read_npdm(path: &PathBuf) -> Result<Npdm> {
+     let b = std::fs::read(path).with_context(|| path.display().to_string())?;
+     anyhow::ensure!(b.len() >= 0x20 && &b[..4] == b"META", "not an NPDM");
+-    anyhow::ensure!(b[0xC] & 1 != 0, "32-bit ARM (AArch32) code is not supported; Mush8 requires AArch64");
++    anyhow::ensure!(b[0xC] & 1 != 0, "32-bit ARM (AArch32) code is not supported; SplatNative requires AArch64");
+     Ok(Npdm { priority: b[0xE], core: b[0xF], stack_size: u32::from_le_bytes(b[0x1C..0x20].try_into()?) })
+ }
+ 
+@@ -161,7 +161,7 @@ struct Args {
+ #[cfg(target_os = "macos")]
+ fn main() -> Result<()> {
+     start(Args::parse())?;
+-    gfx::run_app("Mush8", 720.0 * aspect::ratio(), 720.0)
++    gfx::run_app("SplatNative", 720.0 * aspect::ratio(), 720.0)
+ }
+ 
+ #[cfg(target_os = "ios")]
+@@ -205,7 +205,7 @@ fn main() {
+         let missing: Vec<&str> = ["prod.keys", "base.nsp", "update.nsp"].into_iter().filter(|f| !update_file(std::path::Path::new(f)).exists()).collect();
+         anyhow::ensure!(
+             missing.is_empty(),
+-            "Missing {}.\n\nCopy prod.keys, base.nsp, the update .nsp (and optionally dlc.nsp and the Firmware folder) into this app's folder: Finder → your iPhone or iPad → Files → Mush8, or the Files app → On My iPhone → Mush8.",
++            "Missing {}.\n\nCopy prod.keys, base.nsp, the update .nsp (and optionally dlc.nsp and the Firmware folder) into this app's folder: Finder → your iPhone or iPad → Files → SplatNative, or the Files app → On My iPhone → SplatNative.",
+             missing.join(", ")
+         );
+         start(args)
+@@ -224,14 +224,14 @@ fn physical_memory() -> u64 {
+ fn ios_mods() -> Vec<PathBuf> {
+     use std::ffi::{CStr, c_char, c_void};
+     unsafe extern "C" {
+-        fn mush8_each_mod(context: *mut c_void, callback: extern "C" fn(*mut c_void, *const c_char));
++        fn splatnative_each_mod(context: *mut c_void, callback: extern "C" fn(*mut c_void, *const c_char));
+     }
+     extern "C" fn collect(context: *mut c_void, path: *const c_char) {
+         let mods = unsafe { &mut *context.cast::<Vec<PathBuf>>() };
+         mods.push(PathBuf::from(unsafe { CStr::from_ptr(path) }.to_string_lossy().as_ref()));
+     }
+     let mut mods = Vec::new();
+-    unsafe { mush8_each_mod((&mut mods as *mut Vec<PathBuf>).cast(), collect) };
++    unsafe { splatnative_each_mod((&mut mods as *mut Vec<PathBuf>).cast(), collect) };
+     mods
+ }
+ 
+diff --git a/crates/nxhost/src/mods.rs b/crates/nxhost/src/mods.rs
+index cf6738c..cae4ca3 100644
+--- a/crates/nxhost/src/mods.rs
++++ b/crates/nxhost/src/mods.rs
+@@ -192,7 +192,7 @@ fn edit(data: &[u8], edits: &BTreeMap<String, Node>) -> Result<Vec<u8>> {
+         }
+         return Ok(m.build());
+     }
+-    bail!("Mush8 cannot edit inside this kind of file")
++    bail!("SplatNative cannot edit inside this kind of file")
+ }
+ 
+ pub fn romfs(romfs: DynStorage, mods: &[PathBuf]) -> Result<DynStorage> {
+diff --git a/crates/nxhost/src/nvn/draw/pso4.rs b/crates/nxhost/src/nvn/draw/pso4.rs
+index 8d000e6..720bce7 100644
+--- a/crates/nxhost/src/nvn/draw/pso4.rs
++++ b/crates/nxhost/src/nvn/draw/pso4.rs
+@@ -524,7 +524,7 @@ mod tests {
+     use super::*;
+ 
+     fn check(name: &str, b: &[u8]) -> bool {
+-        let p = std::env::temp_dir().join(format!("mush8-pso4-header-{}-{name}", std::process::id()));
++        let p = std::env::temp_dir().join(format!("splatnative-pso4-header-{}-{name}", std::process::id()));
+         std::fs::write(&p, b).unwrap();
+         let r = looks_like_archive(&p);
+         let _ = std::fs::remove_file(&p);
+@@ -559,7 +559,7 @@ mod tests {
+         assert!(!check("text", b"not an archive"));
+         assert!(!check("short", b"ab"));
+         assert!(!check("empty", b""));
+-        assert!(!looks_like_archive(Path::new("/nonexistent/mush8.mtl4a")));
++        assert!(!looks_like_archive(Path::new("/nonexistent/splatnative.mtl4a")));
+     }
+ }
+ 
+@@ -700,7 +700,7 @@ fragment float4 fmain(V v [[stage_in]]) { return v.c; }
+     #[ignore = "prints the pipelines script Metal captures"]
+     fn print_pipelines_script() {
+         let dev = &gfx::gpu().device.0;
+-        let dir = std::env::temp_dir().join("mush8-script");
++        let dir = std::env::temp_dir().join("splatnative-script");
+         std::fs::create_dir_all(&dir).unwrap();
+         let src = dir.join("t.metal");
+         std::fs::write(&src, MSL).unwrap();
+@@ -732,7 +732,7 @@ fragment float4 fmain(V v [[stage_in]]) { return v.c; }
+             let period = new_period(dev).unwrap();
+             let d = base_descriptor(&vs, &fs);
+             period.compiler.0.newRenderPipelineStateWithDescriptor_compilerTaskOptions_error(&d, None).unwrap();
+-            let dir = std::env::temp_dir().join(format!("mush8-pso4-{}", std::process::id()));
++            let dir = std::env::temp_dir().join(format!("splatnative-pso4-{}", std::process::id()));
+             let path = next_name(&dir, "");
+             assert!(write_archive(&period.serializer.0, &dir, &path));
+             let a = open_archive(&path).expect("archive opens");
+diff --git a/crates/nxhost/src/remote.rs b/crates/nxhost/src/remote.rs
+index e50f04d..c6ecfd0 100644
+--- a/crates/nxhost/src/remote.rs
++++ b/crates/nxhost/src/remote.rs
+@@ -5,7 +5,7 @@ use std::net::{SocketAddr, UdpSocket};
+ use std::sync::Mutex;
+ use std::time::{Duration, Instant};
+ 
+-const TYPE: &str = "_mush8-pad._udp";
++const TYPE: &str = "_splatnative-pad._udp";
+ const PORT: u16 = 21421;
+ const PAD: [u8; 4] = *b"M8P1";
+ const ACK: [u8; 4] = *b"M8A1";
+@@ -246,8 +246,8 @@ mod phone {
+         }
+     }
+ 
+-    const LOOKING: &str = "Looking for Mush8 running on this Wi-Fi…\n(start the game there, with Remote controllers on)";
+-    const DENIED: &str = "Local network access is off for Mush8\n\nTurn it on in Settings → Privacy & Security → Local Network";
++    const LOOKING: &str = "Looking for SplatNative running on this Wi-Fi…\n(start the game there, with Remote controllers on)";
++    const DENIED: &str = "Local network access is off for SplatNative\n\nTurn it on in Settings → Privacy & Security → Local Network";
+ 
+     #[derive(Default)]
+     struct Browse {
+diff --git a/crates/nxhost/src/services/am.rs b/crates/nxhost/src/services/am.rs
+index a18ae94..48d6395 100644
+--- a/crates/nxhost/src/services/am.rs
++++ b/crates/nxhost/src/services/am.rs
+@@ -560,7 +560,7 @@ fn controller_applet(input: &[Vec<u8>]) -> Vec<u8> {
+     out
+ }
+ 
+-const HELP_URL: &str = "https://github.com/c22dev/Mush8";
++const HELP_URL: &str = "https://github.com/Lmntrixpy/splatnative";
+ 
+ fn web_applet(input: &[Vec<u8>]) -> Vec<u8> {
+     let mut url = String::new();
+diff --git a/crates/nxhost/src/services/lan.rs b/crates/nxhost/src/services/lan.rs
+index 339e82d..17a16e6 100644
+--- a/crates/nxhost/src/services/lan.rs
++++ b/crates/nxhost/src/services/lan.rs
+@@ -5,7 +5,7 @@ use std::collections::HashMap;
+ use std::ffi::{CStr, CString, c_char, c_void};
+ use std::sync::{Mutex, OnceLock};
+ 
+-const TYPE: &str = "_mush8._tcp";
++const TYPE: &str = "_splatnative._tcp";
+ const PORT: u16 = 21420;
+ 
+ #[derive(Clone, Copy, PartialEq)]
+@@ -44,7 +44,7 @@ pub fn start(own: [u8; 4], mask: [u8; 4], hears_broadcast: bool) {
+ }
+ 
+ fn advertise_and_browse(own: [u8; 4], hears_broadcast: bool) {
+-    let name = format!("mush8-{:x}-{}", std::process::id(), own.map(|b| format!("{b:02x}")).concat());
++    let name = format!("splatnative-{:x}-{}", std::process::id(), own.map(|b| format!("{b:02x}")).concat());
+     let _ = OURS.set(name.clone());
+     let (name, typ) = (CString::new(name).unwrap(), CString::new(TYPE).unwrap());
+     let txt: &[u8] = if hears_broadcast { b"\x04bc=1" } else { b"\x04bc=0" };
+@@ -65,7 +65,7 @@ fn advertise_and_browse(own: [u8; 4], hears_broadcast: bool) {
+             std::thread::sleep(std::time::Duration::from_secs(4));
+             return;
+         }
+-        eprintln!("[lan] looking for other Mush8 ({TYPE})");
++        eprintln!("[lan] looking for other SplatNative ({TYPE})");
+         let mut r = 0;
+         while wait(shared, -1) {
+             r = DNSServiceProcessResult(shared);
+diff --git a/crates/nxhost/src/services/lanplay.rs b/crates/nxhost/src/services/lanplay.rs
+index 921447c..a00f4ec 100644
+--- a/crates/nxhost/src/services/lanplay.rs
++++ b/crates/nxhost/src/services/lanplay.rs
+@@ -131,7 +131,7 @@ fn run(server: &str, shared: &OnceLock<UdpSocket>) {
+                 }
+             }
+             AUTH_ME if !auth_logged => {
+-                eprintln!("[lanplay] {server} asks for a login, which Mush8 does not support; use a server without one");
++                eprintln!("[lanplay] {server} asks for a login, which SplatNative does not support; use a server without one");
+                 auth_logged = true;
+             }
+             INFO => eprintln!("[lanplay] {server} says: {}", String::from_utf8_lossy(body)),
+diff --git a/crates/nxhost/src/services/ldn.rs b/crates/nxhost/src/services/ldn.rs
+index 8820416..2f065d8 100644
+--- a/crates/nxhost/src/services/ldn.rs
++++ b/crates/nxhost/src/services/ldn.rs
+@@ -106,10 +106,10 @@ impl Session {
+         let mut b = [0u8; NETWORK_INFO_SIZE];
+         // NetworkId: IntentId (local communication id, scene id) from the config, then a session id.
+         b[0x00..0x10].copy_from_slice(&n.config[0x00..0x10]);
+-        b[0x10..0x20].copy_from_slice(b"mush8-ldn-sessio");
++        b[0x10..0x20].copy_from_slice(b"splatnative-ldn-");
+         // CommonNetworkInfo: bssid, ssid, channel, link level, network type (general).
+         b[0x20..0x26].copy_from_slice(&MAC);
+-        let ssid = b"mush8";
++        let ssid = b"splatnative";
+         b[0x26] = ssid.len() as u8;
+         b[0x27..0x27 + ssid.len()].copy_from_slice(ssid);
+         let channel = u16::from_le_bytes([n.config[0x10], n.config[0x11]]);
+diff --git a/crates/nxhost/src/services/nexweb.rs b/crates/nxhost/src/services/nexweb.rs
+index 405e074..4006b9b 100644
+--- a/crates/nxhost/src/services/nexweb.rs
++++ b/crates/nxhost/src/services/nexweb.rs
+@@ -38,9 +38,9 @@ static ACCESS: Mutex<Access> = Mutex::new(Access { token: String::new(), since:
+ #[cfg(target_os = "ios")]
+ fn renewed_access() -> Option<String> {
+     unsafe extern "C" {
+-        fn mush8_nextendo_access() -> *mut std::ffi::c_char;
++        fn splatnative_nextendo_access() -> *mut std::ffi::c_char;
+     }
+-    let raw = unsafe { mush8_nextendo_access() };
++    let raw = unsafe { splatnative_nextendo_access() };
+     if raw.is_null() {
+         return None;
+     }
+@@ -79,7 +79,7 @@ fn save_refresh(token: &str) {
+         Some(f) => std::path::PathBuf::from(f),
+         None => {
+             let Some(home) = std::env::var_os("HOME") else { return };
+-            std::path::Path::new(&home).join("Library/Application Support/Mush8/nextendo-refresh")
++            std::path::Path::new(&home).join("Library/Application Support/SplatNative/nextendo-refresh")
+         }
+     };
+     let Some(dir) = file.parent().map(std::path::Path::to_path_buf) else { return };
+@@ -159,7 +159,7 @@ fn request(method: &str, path: &str, token: Option<&str>, body: Option<(&str, &s
+         if let Some(t) = token {
+             header("Authorization", &format!("Bearer {t}"));
+         }
+-        header("User-Agent", "Mush8");
++        header("User-Agent", "SplatNative");
+         header("X-Nextendo-Client-Id", CLIENT_ID);
+         if let Some((kind, b)) = body {
+             header("Content-Type", kind);
+diff --git a/crates/nxhost/src/services/nifm.rs b/crates/nxhost/src/services/nifm.rs
+index 6a83bc4..7a18e99 100644
+--- a/crates/nxhost/src/services/nifm.rs
++++ b/crates/nxhost/src/services/nifm.rs
+@@ -116,8 +116,8 @@ impl Service for GeneralService {
+                 p[0x0D] = 1;
+                 p[0x0E..0x12].copy_from_slice(&gateway);
+                 p[0xC0..0xC2].copy_from_slice(&1500u16.to_le_bytes());
+-                p[0xC2..0xD2].copy_from_slice(b"Mush8 network\0\0\0");
+-                p[0xD2..0xD7].copy_from_slice(b"Mush8");
++                p[0xC2..0xD2].copy_from_slice(b"SplatNative net\0");
++                p[0xD2..0xDD].copy_from_slice(b"SplatNative");
+                 p[0x113] = 2;
+                 p[0x114] = 1;
+                 if let Some(b) = req.out_buffer() {
+diff --git a/crates/nxhost/src/services/wireless.rs b/crates/nxhost/src/services/wireless.rs
+index 2fdf6da..4e58157 100644
+--- a/crates/nxhost/src/services/wireless.rs
++++ b/crates/nxhost/src/services/wireless.rs
+@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+ use std::sync::{Mutex, OnceLock};
+ use std::time::{Duration, Instant};
+ 
+-const SERVICE: &CStr = c"_mush8-mp._udp";
++const SERVICE: &CStr = c"_splatnative-mp._udp";
+ const BACKLOG: usize = 512;
+ const RETRY: Duration = Duration::from_secs(1);
+ const RESTART: Duration = Duration::from_secs(2);
+@@ -129,7 +129,7 @@ pub fn start(address: [u8; 4]) -> Option<Box<dyn Transport>> {
+ 
+ fn queue() -> &'static DispatchRetained<DispatchQueue> {
+     static QUEUE: OnceLock<DispatchRetained<DispatchQueue>> = OnceLock::new();
+-    QUEUE.get_or_init(|| DispatchQueue::new("mush8.wireless", None))
++    QUEUE.get_or_init(|| DispatchQueue::new("splatnative.wireless", None))
+ }
+ 
+ fn queue_ptr() -> Obj {
+diff --git a/crates/nxhost/src/webpad.html b/crates/nxhost/src/webpad.html
+index b68f864..8d794e0 100644
+--- a/crates/nxhost/src/webpad.html
++++ b/crates/nxhost/src/webpad.html
+@@ -8,8 +8,8 @@
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+-<meta name="apple-mobile-web-app-title" content="Mush8 Pad">
+-<title>Mush8 Pad</title>
++<meta name="apple-mobile-web-app-title" content="SplatNative Pad">
++<title>SplatNative Pad</title>
+ <style>
+   :root { --bg: #121212; --btn: #2b2b2b; --edge: #454545; --text: #e8e8e8; --on: #e60012; --on-edge: #ff5a66; }
+   html, body {
+@@ -87,14 +87,14 @@ const T = {
+   en: {
+     connecting: 'Connecting…',
+     hint: 'Left side: stick · A accelerate · B brake · L item · R drift', rotate: 'Turn your phone sideways 🔄',
+-    waiting: 'Waiting for Mush8…', player: 'Player ', full: 'No free player slot', lost: 'Disconnected, reconnecting…',
+-    stale: 'Waiting for Mush8… (is the game running?)', stick: 'Left stick', dpad: 'D-pad',
++    waiting: 'Waiting for SplatNative…', player: 'Player ', full: 'No free player slot', lost: 'Disconnected, reconnecting…',
++    stale: 'Waiting for SplatNative… (is the game running?)', stick: 'Left stick', dpad: 'D-pad',
+   },
+   de: {
+     connecting: 'Verbinde …',
+     hint: 'Linke Seite: Stick · A Gas · B Bremse · L Item · R Drift', rotate: 'Bitte das Handy quer halten 🔄',
+-    waiting: 'Warte auf Mush8 …', player: 'Spieler ', full: 'Kein freier Spieler-Platz', lost: 'Getrennt, verbinde neu …',
+-    stale: 'Warte auf Mush8 … (läuft das Spiel?)', stick: 'Linker Stick', dpad: 'Steuerkreuz',
++    waiting: 'Warte auf SplatNative …', player: 'Spieler ', full: 'Kein freier Spieler-Platz', lost: 'Getrennt, verbinde neu …',
++    stale: 'Warte auf SplatNative … (läuft das Spiel?)', stick: 'Linker Stick', dpad: 'Steuerkreuz',
+   },
+ };
+ const lang = (navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
+diff --git a/crates/nxhost/src/webpad.rs b/crates/nxhost/src/webpad.rs
+index 7e7b6e9..98961b0 100644
+--- a/crates/nxhost/src/webpad.rs
++++ b/crates/nxhost/src/webpad.rs
+@@ -287,7 +287,7 @@ mod tests {
+         page.write_all(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+         let mut html = String::new();
+         page.read_to_string(&mut html).unwrap();
+-        assert!(html.starts_with("HTTP/1.1 200 OK") && html.contains("<title>Mush8 Pad</title>"));
++        assert!(html.starts_with("HTTP/1.1 200 OK") && html.contains("<title>SplatNative Pad</title>"));
+ 
+         let mut ws = TcpStream::connect(at).unwrap();
+         let me = ws.local_addr().unwrap();
+diff --git a/crates/nxpatch/src/main.rs b/crates/nxpatch/src/main.rs
+index ae3d1e5..c3b88a4 100644
+--- a/crates/nxpatch/src/main.rs
++++ b/crates/nxpatch/src/main.rs
+@@ -120,12 +120,12 @@ fn main() -> Result<()> {
+                         match rewrite::group_of(&id, g.site) {
+                             Some(group) if group.optional => {
+                                 if !skip.contains(&g.site) {
+-                                    println!("{name}: {} replaces Mush8's {} patch", c.source.display(), group.name);
++                                    println!("{name}: {} replaces SplatNative's {} patch", c.source.display(), group.name);
+                                     skip.extend(group.sites);
+                                 }
+                             }
+                             group => anyhow::bail!(
+-                                "{} changes {name} at {:#x}, where Mush8 needs its own {} patch: turn that mod off",
++                                "{} changes {name} at {:#x}, where SplatNative needs its own {} patch: turn that mod off",
+                                 c.source.display(),
+                                 g.site,
+                                 group.map_or("", |g| g.name)
+@@ -133,7 +133,7 @@ fn main() -> Result<()> {
+                         }
+                     }
+                     if let Some(&s) = rewrite::aspect_stores(&id).iter().find(|&&s| c.overlaps(s, 4)) {
+-                        anyhow::bail!("{} changes {name} at {s:#x}, where Mush8 needs its own Fill screen patch: turn that mod off", c.source.display());
++                        anyhow::bail!("{} changes {name} at {s:#x}, where SplatNative needs its own Fill screen patch: turn that mod off", c.source.display());
+                     }
+                     let bytes = c.apply(&mut m.image).with_context(|| name.clone())?;
+                     println!("{name}: applied {} ({bytes} bytes)", c.source.display());
+diff --git a/install-phone.sh b/install-phone.sh
+index ac5659f..eaf9931 100755
+--- a/install-phone.sh
++++ b/install-phone.sh
+@@ -12,8 +12,8 @@ for a in "$@"; do
+     *) DEVICE="$a" ;;
+   esac
+ done
+-BUNDLE_ID="${BUNDLE_ID:-ch.cclerc.mush8}"
+-APP="$PWD/target/ios-xcode/Build/Products/Release-iphoneos/Mush8.app"
++BUNDLE_ID="${BUNDLE_ID:-app.splatnative}"
++APP="$PWD/target/ios-xcode/Build/Products/Release-iphoneos/SplatNative.app"
+ PREPARED=work/prepared_ios.noindex/prepared
+ [ -d target/ios-res/modules ] || { echo "build first: ./make-ios.sh (add --romfs for the prepared game data)"; exit 1; }
+ 
+@@ -60,9 +60,9 @@ print(teams[0]["teamID"] if teams else "")
+ [ -n "$TEAM" ] || { echo "sign into Xcode (Settings > Accounts) or set TEAM=<your Apple developer team id>"; exit 1; }
+ 
+ echo "signing for this device…"
+-xcodebuild -quiet -project ios/Mush8.xcodeproj -scheme Mush8 -configuration Release \
++xcodebuild -quiet -project ios/SplatNative.xcodeproj -scheme SplatNative -configuration Release \
+   -destination "id=$DEVICE" -derivedDataPath target/ios-xcode -allowProvisioningUpdates -allowProvisioningDeviceRegistration build \
+-  PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CODE_SIGN_ENTITLEMENTS=Mush8.entitlements DEVELOPMENT_TEAM="$TEAM"
++  PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CODE_SIGN_ENTITLEMENTS=SplatNative.entitlements DEVELOPMENT_TEAM="$TEAM"
+ 
+ echo "installing…"
+ xcrun devicectl device install app --device "$DEVICE" "$APP"
+@@ -101,4 +101,4 @@ else
+   put "$UPDATE" update.nsp
+   put base.nsp base.nsp
+ fi
+-echo "done: open Mush8 on the device"
++echo "done: open SplatNative on the device"
+diff --git a/ios/Info.plist b/ios/Info.plist
+index 022acdb..efd83de 100644
+--- a/ios/Info.plist
++++ b/ios/Info.plist
+@@ -2,8 +2,8 @@
+ <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ <plist version="1.0">
+ <dict>
+-  <key>CFBundleName</key><string>Mush8</string>
+-  <key>CFBundleDisplayName</key><string>Mush8</string>
++  <key>CFBundleName</key><string>SplatNative</string>
++  <key>CFBundleDisplayName</key><string>SplatNative</string>
+   <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+   <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+   <key>CFBundlePackageType</key><string>APPL</string>
+@@ -46,8 +46,8 @@
+   <key>GCSupportsControllerUserInteraction</key><true/>
+   <key>GCSupportedGameControllers</key>
+   <array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>
+-  <key>NSLocalNetworkUsageDescription</key><string>Mush8 finds other players, and the Mac or iPad your iPhone controls, on your local network.</string>
++  <key>NSLocalNetworkUsageDescription</key><string>SplatNative finds other players, and the Mac or iPad your iPhone controls, on your local network.</string>
+   <key>NSBonjourServices</key>
+-  <array><string>_mush8._tcp</string><string>_mush8-mp._udp</string><string>_mush8-pad._udp</string></array>
++  <array><string>_splatnative._tcp</string><string>_splatnative-mp._udp</string><string>_splatnative-pad._udp</string></array>
+ </dict>
+ </plist>
+diff --git a/ios/Launcher.swift b/ios/Launcher.swift
+index 8803191..7620ade 100644
+--- a/ios/Launcher.swift
++++ b/ios/Launcher.swift
+@@ -141,7 +141,7 @@ final class LocalNetwork: ObservableObject {
+ 
+     func request() {
+         guard browser == nil else { return }
+-        let b = NWBrowser(for: .bonjour(type: "_mush8._tcp", domain: nil), using: NWParameters())
++        let b = NWBrowser(for: .bonjour(type: "_splatnative._tcp", domain: nil), using: NWParameters())
+         b.stateUpdateHandler = { [weak self] state in
+             var denied = false
+             if case .waiting(let e) = state, case .dns(let code) = e { denied = code == -65570 }
+@@ -289,7 +289,7 @@ struct LauncherView: View {
+     var body: some View {
+         HStack(spacing: 0) {
+             VStack(spacing: 16) {
+-                Text("Mush8").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center)
++                Text("SplatNative").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center)
+                 if files.ready && files.copying == nil {
+                     if let error { Text(error).foregroundStyle(.red).font(.callout).multilineTextAlignment(.center) }
+                     playButton
+@@ -652,11 +652,11 @@ struct LauncherView: View {
+     var multiplayerNote: String? {
+         switch s.network {
+         case "lan":
+-            return broadcastAvailable() ? "Switch and Mush8 players on the same network can join" : "Mush8 players on the same network can join"
++            return broadcastAvailable() ? "Switch and SplatNative players on the same network can join" : "SplatNative players on the same network can join"
+         case "lanplay":
+             return "Lan-Play.com clients on the same server can join"
+         case "wireless":
+-            return "Nearby Mush8 clients can join (keep Wi-Fi on)"
++            return "Nearby SplatNative clients can join (keep Wi-Fi on)"
+         case "nextendo":
+             return "Online with Switch players. Needs a Nextendo account and update 4.0.1"
+         default:
+@@ -822,8 +822,8 @@ private final class LauncherDoor {
+     }
+ }
+ 
+-@_cdecl("mush8_show_launcher")
+-public func mush8ShowLauncher(_ viewController: UnsafeMutableRawPointer, _ play: @convention(c) () -> Void, _ controller: @convention(c) () -> Void) {
++@_cdecl("splatnative_show_launcher")
++public func splatnativeShowLauncher(_ viewController: UnsafeMutableRawPointer, _ play: @convention(c) () -> Void, _ controller: @convention(c) () -> Void) {
+     let parent = Unmanaged<UIViewController>.fromOpaque(viewController).takeUnretainedValue()
+     let door = LauncherDoor()
+     door.done = {}
+@@ -837,8 +837,8 @@ private final class AccessBox: @unchecked Sendable {
+     var value: String?
+ }
+ 
+-@_cdecl("mush8_nextendo_access")
+-public func mush8NextendoAccess() -> UnsafeMutablePointer<CChar>? {
++@_cdecl("splatnative_nextendo_access")
++public func splatnativeNextendoAccess() -> UnsafeMutablePointer<CChar>? {
+     let done = DispatchSemaphore(value: 0)
+     let box = AccessBox()
+     Task.detached {
+@@ -849,8 +849,8 @@ public func mush8NextendoAccess() -> UnsafeMutablePointer<CChar>? {
+     return strdup(access)
+ }
+ 
+-@_cdecl("mush8_each_mod")
+-public func mush8EachMod(_ context: UnsafeMutableRawPointer, _ callback: @convention(c) (UnsafeMutableRawPointer, UnsafePointer<CChar>) -> Void) {
++@_cdecl("splatnative_each_mod")
++public func splatnativeEachMod(_ context: UnsafeMutableRawPointer, _ callback: @convention(c) (UnsafeMutableRawPointer, UnsafePointer<CChar>) -> Void) {
+     let json = (try? Data(contentsOf: configURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+     let disabled = json?["disabled_mods"] as? [String] ?? []
+     for mod in installedMods(in: docsURL) where !disabled.contains(mod.id) && mod.romfs && mod.loadable {
+diff --git a/ios/Mush8-sideload.entitlements b/ios/SplatNative-sideload.entitlements
+similarity index 100%
+rename from ios/Mush8-sideload.entitlements
+rename to ios/SplatNative-sideload.entitlements
+diff --git a/ios/Mush8.entitlements b/ios/SplatNative.entitlements
+similarity index 100%
+rename from ios/Mush8.entitlements
+rename to ios/SplatNative.entitlements
+diff --git a/ios/project.yml b/ios/project.yml
+index e209fe4..3de68bc 100644
+--- a/ios/project.yml
++++ b/ios/project.yml
+@@ -1,12 +1,12 @@
+ # Mush8 - project.yml
+ # Constantin Clerc (c22dev) - 0.1
+ 
+-name: Mush8
++name: SplatNative
+ options:
+   deploymentTarget:
+     iOS: "26.0"
+ targets:
+-  Mush8:
++  SplatNative:
+     type: application
+     platform: iOS
+     sources:
+@@ -20,11 +20,11 @@ targets:
+         buildPhase: resources
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: ch.cclerc.mush8
+-        PRODUCT_NAME: Mush8
++        PRODUCT_BUNDLE_IDENTIFIER: app.splatnative
++        PRODUCT_NAME: SplatNative
+         EXECUTABLE_NAME: nxhost
+         CODE_SIGN_STYLE: Automatic
+-        CODE_SIGN_ENTITLEMENTS: Mush8.entitlements
++        CODE_SIGN_ENTITLEMENTS: SplatNative.entitlements
+         INFOPLIST_FILE: Info.plist
+         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+         TARGETED_DEVICE_FAMILY: "1,2"
+diff --git a/launcher/GameBanana.swift b/launcher/GameBanana.swift
+index d37a8a8..4cd007a 100644
+--- a/launcher/GameBanana.swift
++++ b/launcher/GameBanana.swift
+@@ -143,7 +143,7 @@ enum GameBanana {
+         let configuration = URLSessionConfiguration.ephemeral
+         configuration.timeoutIntervalForRequest = 60
+         configuration.timeoutIntervalForResource = resourceTimeout
+-        configuration.httpAdditionalHeaders = ["User-Agent": "Mush8/0.1", "Accept": "application/json"]
++        configuration.httpAdditionalHeaders = ["User-Agent": "SplatNative/0.1", "Accept": "application/json"]
+         return URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+     }
+ 
+@@ -410,7 +410,7 @@ private final class NetworkGuard: NSObject, URLSessionDownloadDelegate, @uncheck
+     }
+ 
+     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+-        let saved = FileManager.default.temporaryDirectory.appendingPathComponent("Mush8-transfer-\(UUID().uuidString)")
++        let saved = FileManager.default.temporaryDirectory.appendingPathComponent("SplatNative-transfer-\(UUID().uuidString)")
+         do {
+             guard let response = downloadTask.response else { throw ModError("GameBanana returned no download response.") }
+             try FileManager.default.moveItem(at: location, to: saved)
+diff --git a/launcher/Launcher.swift b/launcher/Launcher.swift
+index fb7d4a7..1f83984 100644
+--- a/launcher/Launcher.swift
++++ b/launcher/Launcher.swift
+@@ -22,9 +22,9 @@ func nspKind(_ url: URL) -> String? {
+     }
+ }
+ 
+-let supportURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Mush8")
++let supportURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/SplatNative")
+ let configURL = supportURL.appendingPathComponent("config.json")
+-let logURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Mush8.log")
++let logURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/SplatNative.log")
+ 
+ func tool(_ name: String, in folder: URL) -> URL {
+     let bundled = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/\(name)")
+@@ -428,7 +428,7 @@ struct LauncherView: View {
+         VStack(spacing: 16) {
+             HStack(spacing: 12) {
+                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 48, height: 48)
+-                Text("Mush8").font(.title2.weight(.semibold))
++                Text("SplatNative").font(.title2.weight(.semibold))
+                 Spacer()
+             }
+             NavigationStack {
+@@ -523,9 +523,9 @@ struct LauncherView: View {
+ 
+     var multiplayerNote: String? {
+         switch s.network {
+-        case "lan": return "Switch and Mush8 players on the same network can join"
++        case "lan": return "Switch and SplatNative players on the same network can join"
+         case "lanplay": return "Lan-Play.com clients on the same server can join"
+-        case "wireless": return "Nearby Mush8 clients can join (keep Wi-Fi on)"
++        case "wireless": return "Nearby SplatNative clients can join (keep Wi-Fi on)"
+         case "nextendo": return "Online with Switch players. Needs a Nextendo account and update 4.0.1"
+         default: return nil
+         }
+@@ -944,9 +944,9 @@ struct CategoryPage<Content: View, Accessory: View>: View {
+ }
+ 
+ @main
+-struct Mush8Launcher: App {
++struct SplatNativeLauncher: App {
+     var body: some Scene {
+-        WindowGroup("Mush8") { LauncherView() }
++        WindowGroup("SplatNative") { LauncherView() }
+             .windowStyle(.hiddenTitleBar)
+             .windowResizability(.contentSize)
+     }
+diff --git a/launcher/Miis.swift b/launcher/Miis.swift
+index 807d763..dce16f6 100644
+--- a/launcher/Miis.swift
++++ b/launcher/Miis.swift
+@@ -94,7 +94,7 @@ func importMiis(_ urls: [URL], into folder: URL) throws {
+     }
+     if !skipped.isEmpty {
+         let names = skipped.joined(separator: ", ")
+-        throw NSError(domain: "Mush8", code: 1, userInfo: [NSLocalizedDescriptionKey: "Skipped \(names): not a MiiDatabase.dat, .charinfo or .storedata file"])
++        throw NSError(domain: "SplatNative", code: 1, userInfo: [NSLocalizedDescriptionKey: "Skipped \(names): not a MiiDatabase.dat, .charinfo or .storedata file"])
+     }
+ }
+ 
+diff --git a/launcher/ModInstaller.swift b/launcher/ModInstaller.swift
+index c566bde..452a365 100644
+--- a/launcher/ModInstaller.swift
++++ b/launcher/ModInstaller.swift
+@@ -14,7 +14,7 @@ enum ModInstaller {
+             throw ModError(iOSPatchMessage)
+         }
+         #endif
+-        let download = FileManager.default.temporaryDirectory.appendingPathComponent("Mush8-mod-\(UUID().uuidString)")
++        let download = FileManager.default.temporaryDirectory.appendingPathComponent("SplatNative-mod-\(UUID().uuidString)")
+         try FileManager.default.createDirectory(at: download, withIntermediateDirectories: true)
+         defer { try? FileManager.default.removeItem(at: download) }
+         let archive = download.appendingPathComponent("download")
+@@ -81,7 +81,7 @@ enum ModInstaller {
+         if isBuildID(stem.split(separator: ".").first.map(String.init) ?? "") { return name }
+         let id = stem.split(whereSeparator: { !$0.isHexDigit }).map(String.init).filter { $0.count >= 32 && isBuildID($0) }.max { $0.count < $1.count }
+         guard let id else {
+-            throw ModError("\(name) doesn't name the game build it patches, so Mush8 can't apply it. Choose a download whose .ips is named after a build id, or an archive with exefs_patches.")
++            throw ModError("\(name) doesn't name the game build it patches, so SplatNative can't apply it. Choose a download whose .ips is named after a build id, or an archive with exefs_patches.")
+         }
+         return id + ".ips"
+     }
+@@ -180,7 +180,7 @@ enum ModInstaller {
+         guard let mod = modInfo(at: directory, relativeTo: directory.deletingLastPathComponent(), id: directory.lastPathComponent) else {
+             throw ModError("No supported mod was found.")
+         }
+-        guard mod.loadable else { throw ModError("Mush8 can't load this mod: \(mod.summary).") }
++        guard mod.loadable else { throw ModError("SplatNative can't load this mod: \(mod.summary).") }
+         #if os(iOS)
+         guard mod.patches.isEmpty else { throw ModError(iOSPatchMessage) }
+         #endif
+@@ -194,7 +194,7 @@ enum ModInstaller {
+                 continue
+             }
+             if ["ips", "pchtxt"].contains(file.pathExtension.lowercased()) && !isCodePatch(file) {
+-                throw ModError("\(file.lastPathComponent) doesn't name the game build it patches, so Mush8 can't apply it.")
++                throw ModError("\(file.lastPathComponent) doesn't name the game build it patches, so SplatNative can't apply it.")
+             }
+         }
+     }
+diff --git a/launcher/Nextendo.swift b/launcher/Nextendo.swift
+index 96c54e3..a605a6c 100644
+--- a/launcher/Nextendo.swift
++++ b/launcher/Nextendo.swift
+@@ -24,7 +24,7 @@ enum Nextendo {
+     static let meURL = URL(string: "https://nextendo.network/api/me")!
+     static let profileURL = URL(string: "https://nextendo.network/api/profile")!
+     static let userInfoURL = URL(string: "https://nextendo.network/api/oauth/userinfo")!
+-    static let renewedRefresh = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Mush8/nextendo-refresh")
++    static let renewedRefresh = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("SplatNative/nextendo-refresh")
+     static let onlineStatusURL = URL(string: "https://nextendo.network/api/online-status")!
+     static let callbackPort: UInt16 = 47823
+ 
+@@ -52,7 +52,7 @@ enum Nextendo {
+             URLQueryItem(name: "code_challenge", value: challenge),
+             URLQueryItem(name: "code_challenge_method", value: "S256"),
+         ]
+-        let session = ASWebAuthenticationSession(url: c.url!, callbackURLScheme: "mush8") { _, error in
++        let session = ASWebAuthenticationSession(url: c.url!, callbackURLScheme: "splatnative") { _, error in
+             callback.fail(error ?? Failure("Sign-in was cancelled"))
+         }
+         let anchor = AuthAnchor()
+@@ -371,7 +371,7 @@ private final class Once: @unchecked Sendable {
+ 
+ enum NextendoKeychain {
+     private static func query(_ key: String) -> [String: Any] {
+-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "Mush8 Nextendo", kSecAttrAccount as String: key]
++        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "SplatNative Nextendo", kSecAttrAccount as String: key]
+     }
+ 
+     static func read(_ key: String) -> String {
+diff --git a/make-app.sh b/make-app.sh
+index 0665792..710c185 100755
+--- a/make-app.sh
++++ b/make-app.sh
+@@ -3,7 +3,7 @@
+ # Constantin Clerc (c22dev) - 0.1
+ set -eu
+ cd "$(dirname "$0")"
+-APP="$PWD/build/Mush8.app"
++APP="$PWD/build/SplatNative.app"
+ 
+ cargo build --release
+ 
+@@ -20,9 +20,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
+ <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ <plist version="1.0">
+ <dict>
+-  <key>CFBundleName</key><string>Mush8</string>
+-  <key>CFBundleDisplayName</key><string>Mush8</string>
+-  <key>CFBundleIdentifier</key><string>ch.cclerc.mush8</string>
++  <key>CFBundleName</key><string>SplatNative</string>
++  <key>CFBundleDisplayName</key><string>SplatNative</string>
++  <key>CFBundleIdentifier</key><string>app.splatnative</string>
+   <key>CFBundleExecutable</key><string>Launcher</string>
+   <key>CFBundleIconFile</key><string>AppIcon</string>
+   <key>CFBundleIconName</key><string>AppIcon</string>
+@@ -33,9 +33,9 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
+   <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
+   <key>GCSupportsGameMode</key><true/>
+   <key>LSSupportsGameMode</key><true/>
+-  <key>NSLocalNetworkUsageDescription</key><string>Mush8 finds other players, and iPhones used as controllers, on your local network.</string>
++  <key>NSLocalNetworkUsageDescription</key><string>SplatNative finds other players, and iPhones used as controllers, on your local network.</string>
+   <key>NSBonjourServices</key>
+-  <array><string>_mush8._tcp</string><string>_mush8-mp._udp</string><string>_mush8-pad._udp</string></array>
++  <array><string>_splatnative._tcp</string><string>_splatnative-mp._udp</string><string>_splatnative-pad._udp</string></array>
+   <key>NSHighResolutionCapable</key><true/>
+ </dict>
+ </plist>
+diff --git a/make-ios.sh b/make-ios.sh
+index a8e2988..8deeae8 100755
+--- a/make-ios.sh
++++ b/make-ios.sh
+@@ -16,9 +16,9 @@ for a in "$@"; do
+     *) DEVICE="$a" ;;
+   esac
+ done
+-ENTITLEMENTS=Mush8.entitlements
++ENTITLEMENTS=SplatNative.entitlements
+ if [ "${FREE:-0}" = 1 ] || [ "$MODE" = "--ipa" ]; then
+-  ENTITLEMENTS=Mush8-sideload.entitlements
++  ENTITLEMENTS=SplatNative-sideload.entitlements
+ fi
+ TEAM="${TEAM:-$(defaults export com.apple.dt.Xcode - 2>/dev/null | /usr/bin/python3 -I -c '
+ import plistlib, sys
+@@ -29,7 +29,7 @@ teams.sort(key=lambda t: bool(t.get("isFreeProvisioningTeam")))
+ print(teams[0]["teamID"] if teams else "")
+ ')}"
+ [ -n "$TEAM" ] || [ "$MODE" = "--ipa" ] || { echo "sign into Xcode (Settings > Accounts) or set TEAM=<your Apple developer team id>"; exit 1; }
+-BUNDLE_ID="${BUNDLE_ID:-ch.cclerc.mush8}"
++BUNDLE_ID="${BUNDLE_ID:-app.splatnative}"
+ TOOLCHAIN=1.98.1
+ export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+ PATCHED="$PWD/work/v-upd/patched"
+@@ -134,15 +134,15 @@ fi
+ 
+ (cd ios && xcodegen generate --quiet)
+ rm -rf target/ios-xcode/Build/Products
+-APP="$PWD/target/ios-xcode/Build/Products/Release-iphoneos/Mush8.app"
++APP="$PWD/target/ios-xcode/Build/Products/Release-iphoneos/SplatNative.app"
+ if [ "$MODE" = "--ipa" ]; then
+-  xcodebuild -quiet -project ios/Mush8.xcodeproj -scheme Mush8 -configuration Release \
++  xcodebuild -quiet -project ios/SplatNative.xcodeproj -scheme SplatNative -configuration Release \
+     -destination 'generic/platform=iOS' -derivedDataPath target/ios-xcode build \
+     PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CODE_SIGNING_ALLOWED=NO
+   rm -f "$APP/embedded.mobileprovision"
+-  codesign --force --sign - --entitlements ios/Mush8-sideload.entitlements --generate-entitlement-der "$APP"
++  codesign --force --sign - --entitlements ios/SplatNative-sideload.entitlements --generate-entitlement-der "$APP"
+ else
+-  xcodebuild -quiet -project ios/Mush8.xcodeproj -scheme Mush8 -configuration Release \
++  xcodebuild -quiet -project ios/SplatNative.xcodeproj -scheme SplatNative -configuration Release \
+     -destination 'generic/platform=iOS' -derivedDataPath target/ios-xcode -allowProvisioningUpdates build \
+     PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE_ID" CODE_SIGN_ENTITLEMENTS="$ENTITLEMENTS" DEVELOPMENT_TEAM="$TEAM"
+ fi
+@@ -154,7 +154,7 @@ if [ "$MODE" = "--ipa" ] || [ "$MODE" = "--signed-ipa" ]; then
+   mkdir "$STAGE/Payload"
+   cp -cRp "$APP" "$STAGE/Payload/"
+   mkdir -p build
+-  IPA="$PWD/build/Mush8${IPA_NAME:+-$IPA_NAME}.ipa"
++  IPA="$PWD/build/SplatNative${IPA_NAME:+-$IPA_NAME}.ipa"
+   rm -f "$IPA"
+   (cd "$STAGE" && zip -qry "$IPA" Payload)
+   rm -rf "$STAGE"
+-- 
+2.56.1
+
