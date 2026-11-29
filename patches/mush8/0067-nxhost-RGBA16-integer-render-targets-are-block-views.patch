@@ -1,0 +1,64 @@
+From 4353ed9c8327456a32d0b77dcd96d524e0fbd714 Mon Sep 17 00:00:00 2001
+From: schoeremy <jeremyfroeb2007@gmail.com>
+Date: Sun, 29 Nov 2026 18:11:53 +0100
+Subject: [PATCH 67/69] nxhost: RGBA16 integer render targets are block views
+ of BC1/BC4 textures
+
+Splatoon 3 renders each character's BC4 body-visibility mask through an RGBA16_UINT
+view at the mask's address. Only RG32/RGBA32 counted as block views, so the BC4
+texture stayed black and the depth pre-pass discarded every arm and leg. Compressed
+textures created before their block view are now re-created as aliases.
+---
+ crates/nxhost/src/nvn/draw/textures.rs | 19 +++++++++++++++++++
+ crates/nxhost/src/nvn/mod.rs           |  5 ++++-
+ 2 files changed, 23 insertions(+), 1 deletion(-)
+
+diff --git a/crates/nxhost/src/nvn/draw/textures.rs b/crates/nxhost/src/nvn/draw/textures.rs
+index 88ad489..ddfe3fd 100644
+--- a/crates/nxhost/src/nvn/draw/textures.rs
++++ b/crates/nxhost/src/nvn/draw/textures.rs
+@@ -287,6 +287,25 @@ impl Textures {
+         }
+         if render_target && super::super::gfx_integer_block_format(key.format) {
+             self.block_views.push((key, tex.clone()));
++            // SplatNative: the block view can appear after the compressed texture it aliases was
++            // already created (and uploaded from still-empty guest memory). Drop such textures so
++            // the next lookup creates them as aliases, refreshed after every render into the view.
++            let (_, _, bpb) = super::super::format_info(key.format);
++            let stale: Vec<TexKey> = self
++                .map
++                .keys()
++                .filter(|k| {
++                    let (bw, bh, kbpb) = super::super::format_info(k.format);
++                    k.addr == key.addr && is_compressed(k.format) && kbpb == bpb && key.width == k.width.div_ceil(bw) && key.height == k.height.div_ceil(bh)
++                })
++                .copied()
++                .collect();
++            if !stale.is_empty() {
++                for k in &stale {
++                    self.pinned.remove(k);
++                }
++                self.forget(&FastSet::from_iter(stale));
++            }
+         }
+         Some((tex, skip))
+     }
+diff --git a/crates/nxhost/src/nvn/mod.rs b/crates/nxhost/src/nvn/mod.rs
+index b8c7cd9..ac1f9b0 100644
+--- a/crates/nxhost/src/nvn/mod.rs
++++ b/crates/nxhost/src/nvn/mod.rs
+@@ -134,7 +134,10 @@ fn host_impl(name: &str) -> Option<HostFn> {
+ }
+ 
+ pub(crate) fn gfx_integer_block_format(format: u32) -> bool {
+-    matches!(format, 23 | 24 | 47 | 48)
++    // RG32 and RGBA16 (8 bytes: one BC1/BC4 block), RGBA32 (16 bytes: one BC2/3/5/7 block).
++    // SplatNative: Splatoon 3 renders each character's BC4 body-visibility mask through an
++    // RGBA16_UINT view; without it the mask stayed black and every arm and leg was discarded.
++    matches!(format, 23 | 24 | 44 | 45 | 47 | 48)
+ }
+ 
+ fn format_info(format: u32) -> (u32, u32, u32) {
+-- 
+2.56.1
+

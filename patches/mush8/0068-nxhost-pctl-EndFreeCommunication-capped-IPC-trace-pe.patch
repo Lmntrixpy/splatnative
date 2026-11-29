@@ -1,0 +1,74 @@
+From 04a5c823a250abc8e8fe17c040afaa932e3adf40 Mon Sep 17 00:00:00 2001
+From: schoeremy <jeremyfroeb2007@gmail.com>
+Date: Sun, 29 Nov 2026 18:11:53 +0100
+Subject: [PATCH 68/69] nxhost: pctl EndFreeCommunication, capped IPC trace per
+ command, calmer play-time note
+
+---
+ crates/nxhost/src/ipc.rs             | 15 ++++++++++++++-
+ crates/nxhost/src/services/mod.rs    |  2 ++
+ crates/nxhost/src/services/nexweb.rs |  2 +-
+ 3 files changed, 17 insertions(+), 2 deletions(-)
+
+diff --git a/crates/nxhost/src/ipc.rs b/crates/nxhost/src/ipc.rs
+index 885ddc4..1eff00b 100644
+--- a/crates/nxhost/src/ipc.rs
++++ b/crates/nxhost/src/ipc.rs
+@@ -230,6 +230,19 @@ fn trace() -> bool {
+     trace_filter().as_ref().is_some_and(|f| f.is_empty())
+ }
+ 
++/// SplatNative: NX_TRACE_IPC logs each service command at most 20 times (Splatoon 3 polls
++/// pctl 1018 every frame, which buried the interesting lines); a note marks the cut.
++fn trace_budget(name: &str, cmd: u32) -> bool {
++    static SEEN: std::sync::Mutex<Option<std::collections::HashMap<(String, u32), u32>>> = std::sync::Mutex::new(None);
++    let mut g = SEEN.lock().unwrap();
++    let n = g.get_or_insert_with(Default::default).entry((name.to_string(), cmd)).or_insert(0);
++    *n += 1;
++    if *n == 21 {
++        eprintln!("[ipc] {name} cmd {cmd}: called 20 times, not logging it any more");
++    }
++    *n <= 20
++}
++
+ fn trace_name(name: &str) -> bool {
+     match trace_filter() {
+         None => false,
+@@ -362,7 +375,7 @@ pub fn handle(session: &Arc<Session>, handle: u32, buf: &mut [u8]) -> bool {
+             let data_start = r + 0x10;
+             req.data = buf[data_start.min(raw_end)..raw_end.max(data_start)].to_vec();
+             result = target.call(&req, &mut rsp);
+-            if trace_name(&target.name()) {
++            if trace_name(&target.name()) && trace_budget(&target.name(), req.cmd) {
+                 eprintln!(
+                     "[ipc] {} ({handle:#x}{}) cmd {} in {:02x?} -> {result:#x} out {:02x?} objects {}",
+                     target.name(),
+diff --git a/crates/nxhost/src/services/mod.rs b/crates/nxhost/src/services/mod.rs
+index 13763b4..bb1b6d3 100644
+--- a/crates/nxhost/src/services/mod.rs
++++ b/crates/nxhost/src/services/mod.rs
+@@ -135,6 +135,8 @@ fn pctl_service() -> Arc<dyn Service> {
+             (1, Act::Ok),
+             (1001, Act::Ok),
+             (1013, Act::Ok),
++            // EndFreeCommunication
++            (1017, Act::Ok),
+             (1018, Act::U32(1)),
+             (1031, Act::U32(0)),
+             (1032, Act::U32(0)),
+diff --git a/crates/nxhost/src/services/nexweb.rs b/crates/nxhost/src/services/nexweb.rs
+index 6932471..405e074 100644
+--- a/crates/nxhost/src/services/nexweb.rs
++++ b/crates/nxhost/src/services/nexweb.rs
+@@ -625,7 +625,7 @@ fn history_loop() {
+         let body = history_body(base + played.as_secs(), &iso_utc(crate::services::nextrace::now()));
+         let reply = send(&nextendo::token(), "PUT", "/api/history", Some(&body));
+         if matches!(reply, Ok((401 | 403, _))) {
+-            eprintln!("[nextendo] Nextendo does not let Mush8 save play time: {}", why(&reply));
++            eprintln!("[nextendo] play time is not synced: Nextendo keeps that route for its own apps ({})", why(&reply));
+             return;
+         }
+         let ok = matches!(reply, Ok((200..=299, _)));
+-- 
+2.56.1
+

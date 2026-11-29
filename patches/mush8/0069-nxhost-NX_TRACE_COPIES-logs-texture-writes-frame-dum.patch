@@ -1,0 +1,50 @@
+From 7b5b664cc1c5d380ab361cfe86a4ac87c9407405 Mon Sep 17 00:00:00 2001
+From: schoeremy <jeremyfroeb2007@gmail.com>
+Date: Sun, 29 Nov 2026 18:11:53 +0100
+Subject: [PATCH 69/69] nxhost: NX_TRACE_COPIES logs texture writes; frame
+ dumps keep raw guest memory of compressed textures
+
+---
+ crates/nxhost/src/nvn/draw/mod.rs | 16 +++++++++++++---
+ 1 file changed, 13 insertions(+), 3 deletions(-)
+
+diff --git a/crates/nxhost/src/nvn/draw/mod.rs b/crates/nxhost/src/nvn/draw/mod.rs
+index 50652c7..8d2da31 100644
+--- a/crates/nxhost/src/nvn/draw/mod.rs
++++ b/crates/nxhost/src/nvn/draw/mod.rs
+@@ -690,12 +690,14 @@ impl Replay<'_> {
+ /// CPU texel uploads) is logged (first 64).
+ fn trace_3d_write(how: &str, b: &TexBuilder, what: &str) {
+     static ON: LazyLock<bool> = LazyLock::new(|| std::env::var_os("NX_TRACE_3D_TARGETS").is_some());
++    // SplatNative: NX_TRACE_COPIES=<n> logs the first n texture writes of any kind, not just 3D.
++    static ALL: LazyLock<u32> = LazyLock::new(|| std::env::var("NX_TRACE_COPIES").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
+     static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+-    if !*ON {
++    if !*ON && *ALL == 0 {
+         return;
+     }
+-    let Some(k) = textures::TexKey::of(b).filter(|k| k.target == 2) else { return };
+-    if N.fetch_add(1, Relaxed) < 64 {
++    let Some(k) = textures::TexKey::of(b).filter(|k| k.target == 2 || *ALL > 0) else { return };
++    if N.fetch_add(1, Relaxed) < (*ALL).max(64) {
+         eprintln!("[frame] 3D write ({how}) into {:#x} {}x{}x{} fmt {} sub {:?}: {what}", k.addr, k.width, k.height, k.depth, k.format, super::objects::view_subresource(b));
+     }
+ }
+@@ -1021,6 +1023,14 @@ fn submit_now(handles: &[u64]) {
+             let _ = std::fs::create_dir_all("work/frame/tex");
+             for (k, t) in std::mem::take(&mut e.sampled) {
+                 gfx::dump_png(&t.0, &format!("work/frame/tex/{n:04}_{:x}_f{}_{}x{}.png", k.addr, k.format, k.width, k.height));
++                if textures::is_compressed(k.format) && k.addr >> 63 == 0 {
++                    let (bw, bh, bpb) = super::format_info(k.format);
++                    let len = (k.width.div_ceil(bw) * k.height.div_ceil(bh) * bpb) as u64;
++                    if crate::kernel::aspace().readable(k.addr, len) {
++                        let raw = unsafe { std::slice::from_raw_parts(k.addr as *const u8, len as usize) };
++                        let _ = std::fs::write(format!("work/frame/tex/{n:04}_{:x}_f{}_{}x{}.raw", k.addr, k.format, k.width, k.height), raw);
++                    }
++                }
+             }
+             eprintln!("[gfx] frame {n} dumped to work/frame");
+         }
+-- 
+2.56.1
+

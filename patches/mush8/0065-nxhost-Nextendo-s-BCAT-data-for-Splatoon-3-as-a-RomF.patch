@@ -1,7 +1,7 @@
 From 0eb1b6434f20f3568f8e64b522637be089529417 Mon Sep 17 00:00:00 2001
 From: schoeremy <jeremyfroeb2007@gmail.com>
 Date: Fri, 27 Nov 2026 19:57:32 +0100
-Subject: [PATCH 65/66] nxhost: Nextendo's BCAT data for Splatoon 3, as a RomFS
+Subject: [PATCH 65/69] nxhost: Nextendo's BCAT data for Splatoon 3, as a RomFS
  override and delivery cache
 
 The Lobby and Hotlantis stayed "offline" although every NPLN call succeeded
