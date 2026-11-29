@@ -1,7 +1,7 @@
 From 4353ed9c8327456a32d0b77dcd96d524e0fbd714 Mon Sep 17 00:00:00 2001
 From: schoeremy <jeremyfroeb2007@gmail.com>
 Date: Sun, 29 Nov 2026 18:11:53 +0100
-Subject: [PATCH 67/69] nxhost: RGBA16 integer render targets are block views
+Subject: [PATCH 67/70] nxhost: RGBA16 integer render targets are block views
  of BC1/BC4 textures
 
 Splatoon 3 renders each character's BC4 body-visibility mask through an RGBA16_UINT

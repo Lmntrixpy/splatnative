@@ -37,8 +37,6 @@ final class Settings: ObservableObject {
 
     @Published var console = "docked"
     @Published var fillScreen = true
-    @Published var hudAtEdges = true
-    @Published var hudScale = 1.0
     @Published var textures = "auto"
     @Published var prewarm = true
     @Published var backgroundCompile = true
@@ -80,10 +78,9 @@ final class Settings: ObservableObject {
         lanPlayServer = j["lanplay_server"] as? String ?? ""
         nickname = j["nickname"] as? String ?? ""
         language = j["language"] as? String ?? ""
-        console = j["console"] as? String ?? (j["handheld"] as? Bool == true ? "handheld" : "docked")
+        // "4k" was offered once, but Splatoon 3 renders 1080p whatever the console reports.
+        console = j["console"] as? String == "handheld" || j["handheld"] as? Bool == true ? "handheld" : "docked"
         fillScreen = j["aspect"] as? String != "16:9"
-        hudAtEdges = j["hud"] as? String != "center"
-        hudScale = j["hud_scale"] as? Double ?? 1.0
         textures = j["textures"] as? String ?? "auto"
         prewarm = j["prewarm_pipelines"] as? Bool ?? true
         backgroundCompile = j["background_compile"] as? Bool ?? true
@@ -123,8 +120,9 @@ final class Settings: ObservableObject {
         j["console"] = console
         j["handheld"] = console == "handheld"
         j["aspect"] = fillScreen ? "fill" : "16:9"
-        j["hud"] = hudAtEdges ? "edges" : "center"
-        j["hud_scale"] = hudScale
+        // HUD placement and size only have rules for Mario Kart 8 layouts in nxhost.
+        j.removeValue(forKey: "hud")
+        j.removeValue(forKey: "hud_scale")
         j["textures"] = textures
         j["prewarm_pipelines"] = prewarm
         j["background_compile"] = backgroundCompile
@@ -168,14 +166,9 @@ final class Settings: ObservableObject {
         let name = nickname.trimmingCharacters(in: .whitespaces)
         if !name.isEmpty { env["NX_NICKNAME"] = String(name.prefix(10)) }
         if !language.isEmpty { env["NX_LANGUAGE"] = language }
-        switch console {
-        case "handheld": env["NX_HANDHELD"] = "1"
-        case "4k": env["NX_4K"] = "1"
-        default: break
-        }
+        if console == "handheld" { env["NX_HANDHELD"] = "1" }
+        // Stretches the game's 16:9 picture to the window (no camera patch for Splatoon 3).
         if fillScreen { env["NX_ASPECT"] = "auto" }
-        if !hudAtEdges { env["NX_HUD"] = "center" }
-        if hudScale != 1 { env["NX_HUD_SCALE"] = String(hudScale) }
         if prewarm { env["NX_PREWARM"] = "1" }
         if !backgroundCompile { env["NX_SYNC_SHADERS"] = "1" }
         if !spatial { env["NX_SPATIAL"] = "0" }

@@ -73,11 +73,7 @@ struct LauncherView: View {
     }
 
     var consoleName: String {
-        switch s.console {
-        case "handheld": "Handheld"
-        case "4k": "4K"
-        default: "1080p"
-        }
+        s.console == "handheld" ? "Handheld" : "1080p"
     }
 
     var multiplayerPage: some View {
@@ -147,24 +143,15 @@ struct LauncherView: View {
             Section {
                 Picker("Console mode", selection: $s.console) {
                     Text("Docked (1080p)").tag("docked")
-                    #if os(macOS)
-                    Text("Docked (4K)").tag("4k")
-                    #endif
                     Text("Handheld (720p)").tag("handheld")
                 }
                 Picker("Screen", selection: $s.fillScreen) {
-                    Text("16:9").tag(false)
-                    Text("Fill screen").tag(true)
+                    Text("16:9 with black bars").tag(false)
+                    Text("Stretch to fill").tag(true)
                 }
-                if s.fillScreen {
-                    Picker("HUD", selection: $s.hudAtEdges) {
-                        Text("Screen edges").tag(true)
-                        Text("Centered").tag(false)
-                    }
-                }
-                PercentSlider(title: "HUD size", value: $s.hudScale, range: 0.5...1.5, step: 0.05)
             } footer: {
-                Text("Handheld is lighter on the GPU and battery").font(.caption).foregroundStyle(.secondary)
+                Text("Handheld is lighter on the GPU and battery. Splatoon 3 always draws a 16:9 picture: on other screen shapes, Stretch to fill widens or narrows it instead of adding bars")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             #if os(iOS)
             Section {

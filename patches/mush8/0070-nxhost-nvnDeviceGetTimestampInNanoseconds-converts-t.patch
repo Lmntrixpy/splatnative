@@ -1,0 +1,64 @@
+From 0c5701b0d03243b0e2477f65714e68c10cf21f8e Mon Sep 17 00:00:00 2001
+From: schoeremy <jeremyfroeb2007@gmail.com>
+Date: Sun, 29 Nov 2026 19:32:26 +0100
+Subject: [PATCH 70/70] nxhost: nvnDeviceGetTimestampInNanoseconds converts the
+ given counter report
+
+It returned the current time and ignored its argument, so the GPU time Splatoon 3
+measures between two timestamp reports was nonsense and its dynamic resolution sat
+at the 50% floor (960x540 docked, 640x360 handheld). Now 1920x1080.
+NX_TRACE_GPU_TIME and NX_TRACE_TEX_INIT log the conversions and large texture creations.
+---
+ crates/nxhost/src/nvn/objects.rs | 29 ++++++++++++++++++++++++++---
+ 1 file changed, 26 insertions(+), 3 deletions(-)
+
+diff --git a/crates/nxhost/src/nvn/objects.rs b/crates/nxhost/src/nvn/objects.rs
+index 8a5e562..adf8d1a 100644
+--- a/crates/nxhost/src/nvn/objects.rs
++++ b/crates/nxhost/src/nvn/objects.rs
+@@ -313,6 +313,17 @@ pub fn host_impl(name: &str) -> Option<HostFn> {
+                 (a.0[0] as *mut u64).write_unaligned(TEXTURE_MAGIC);
+                 std::ptr::copy_nonoverlapping(builder.as_ptr(), (a.0[0] + 8) as *mut u8, 0x68);
+             }
++            // SplatNative diagnostics: NX_TRACE_TEX_INIT=1 logs textures of 400x200 and up with
++            // their creator (the game's render targets show their real size here).
++            static TRACE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("NX_TRACE_TEX_INIT").is_some());
++            if *TRACE {
++                if let Some(t) = texture(a.0[0]) {
++                    if t.width() >= 400 && t.height() >= 200 {
++                        let lr = unsafe { *(a as *const _ as *const u64).sub(1) };
++                        eprintln!("[texinit] {:#x} {}x{} fmt {} at {}", a.0[0], t.width(), t.height(), t.format(), crate::diag::symbolize(lr));
++                    }
++                }
++            }
+             1
+         },
+         "nvnTextureFinalize" => |_| 0,
+@@ -500,9 +511,21 @@ pub fn host_impl(name: &str) -> Option<HostFn> {
+             0
+         },
+         "nvnDeviceInstallDebugCallback" | "nvnDeviceApplyDeferredFinalizes" => |_| 0,
+-        "nvnDeviceGetTimestampInNanoseconds" => |_| {
+-            static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+-            START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as u64
++        // SplatNative: converts the timestamp of an NVNcounterData {u64 counter; u64 timestamp}
++        // to nanoseconds. Reports already store nanoseconds (draw/mod.rs ReportCounter), so this
++        // is the identity. Mush8 ignored the argument and returned "now", which made every GPU
++        // duration the game measured meaningless.
++        "nvnDeviceGetTimestampInNanoseconds" => |a| {
++            let v = if a.0[1] != 0 { unsafe { ((a.0[1] + 8) as *const u64).read_unaligned() } } else { 0 };
++            static TRACE: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("NX_TRACE_GPU_TIME").is_some());
++            if *TRACE {
++                static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
++                if N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 200 {
++                    let lr = unsafe { *(a as *const _ as *const u64).sub(1) };
++                    eprintln!("[nvn] timestamp {:#x} -> {v} at {}", a.0[1], crate::diag::symbolize(lr));
++                }
++            }
++            v
+         },
+         _ => return None,
+     })
+-- 
+2.56.1
+
